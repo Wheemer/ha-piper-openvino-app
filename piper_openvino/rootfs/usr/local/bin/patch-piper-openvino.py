@@ -9,15 +9,6 @@ import site
 
 OLD = '''        providers: list[Union[str, tuple[str, dict[str, Any]]]]
         if use_cuda:
-            providers = [
-                (
-                    "CUDAExecutionProvider",
-                    {"cudnn_conv_algo_search": "HEURISTIC"},
-                )
-            ]
-            _LOGGER.debug("Using CUDA")
-        else:
-            providers = ["CPUExecutionProvider"]
 '''
 
 NEW = '''        providers: list[Union[str, tuple[str, dict[str, Any]]]]
@@ -33,22 +24,15 @@ NEW = '''        providers: list[Union[str, tuple[str, dict[str, Any]]]]
             ]
             _LOGGER.info("Using OpenVINO provider: %s", device_type)
         elif use_cuda:
-            providers = [
-                (
-                    "CUDAExecutionProvider",
-                    {"cudnn_conv_algo_search": "HEURISTIC"},
-                )
-            ]
-            _LOGGER.debug("Using CUDA")
-        else:
-            providers = ["CPUExecutionProvider"]
 '''
 
 
 def main() -> None:
-    candidates = []
-    for site_dir in site.getsitepackages():
-        candidates.append(Path(site_dir) / "piper" / "voice.py")
+    candidates = (
+        Path(site_dir) / package / "voice.py"
+        for package in ("piper_tts", "piper")
+        for site_dir in site.getsitepackages()
+    )
 
     for voice_py in candidates:
         if not voice_py.exists():
@@ -58,16 +42,20 @@ def main() -> None:
         if "PIPER_ONNX_PROVIDER" in text:
             return
 
-        if "import os" not in text:
+        if "import os\n" not in text:
+            if "import json\n" not in text:
+                raise RuntimeError(f"Import anchor not found in {voice_py}")
             text = text.replace("import json\n", "import json\nimport os\n", 1)
 
-        if OLD not in text:
-            raise RuntimeError(f"Provider block not found in {voice_py}")
+        if text.count(OLD) != 1:
+            raise RuntimeError(f"Expected one provider block in {voice_py}")
 
-        voice_py.write_text(text.replace(OLD, NEW), encoding="utf-8")
+        patched = text.replace(OLD, NEW, 1)
+        compile(patched, str(voice_py), "exec")
+        voice_py.write_text(patched, encoding="utf-8")
         return
 
-    raise RuntimeError("Could not find piper/voice.py")
+    raise RuntimeError("Could not find piper_tts/voice.py or piper/voice.py")
 
 
 if __name__ == "__main__":
