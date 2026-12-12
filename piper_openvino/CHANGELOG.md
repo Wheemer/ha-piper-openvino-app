@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.13
+
+- wyoming-piper 2.5.5 -> 2.5.6.
+
 ## 0.1.12
 
 - wyoming-piper 2.5.4 -> 2.5.5.
